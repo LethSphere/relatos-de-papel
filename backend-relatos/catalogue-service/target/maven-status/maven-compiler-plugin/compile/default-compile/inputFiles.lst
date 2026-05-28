@@ -1,0 +1,16 @@
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/dto/BookAvailabilityResponse.java
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/dto/BookSearchRequest.java
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/specification/BookSpecifications.java
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/repository/BookRepository.java
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/exception/ResourceNotFoundException.java
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/dto/BookRequest.java
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/exception/GlobalExceptionHandler.java
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/mapper/BookMapper.java
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/CatalogueServiceApplication.java
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/dto/ErrorResponse.java
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/exception/BadRequestException.java
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/dto/BookPatchRequest.java
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/controller/BookController.java
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/entity/Book.java
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/service/BookService.java
+/home/kdchaparrot/Unir/backend-relatos/catalogue-service/src/main/java/com/relatos/catalogue/dto/BookResponse.java

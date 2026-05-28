@@ -1,0 +1,26 @@
+INSERT INTO orders (id, external_id, user_id, order_date, status, total) VALUES (1, 'PED-1051', 1, '2026-04-18', 'COMPLETED', 38.94);
+INSERT INTO orders (id, external_id, user_id, order_date, status, total) VALUES (2, 'PED-1044', 1, '2026-03-27', 'COMPLETED', 21.50);
+INSERT INTO orders (id, external_id, user_id, order_date, status, total) VALUES (3, 'PED-1038', 1, '2026-02-14', 'COMPLETED', 35.70);
+INSERT INTO orders (id, external_id, user_id, order_date, status, total) VALUES (4, 'PED-1029', 1, '2026-01-22', 'COMPLETED', 22.10);
+INSERT INTO orders (id, external_id, user_id, order_date, status, total) VALUES (5, 'PED-1015', 1, '2025-12-09', 'COMPLETED', 20.00);
+INSERT INTO orders (id, external_id, user_id, order_date, status, total) VALUES (6, 'PED-1062', 2, '2026-05-05', 'COMPLETED', 59.80);
+INSERT INTO orders (id, external_id, user_id, order_date, status, total) VALUES (7, 'PED-1063', 2, '2026-05-08', 'COMPLETED', 45.30);
+INSERT INTO orders (id, external_id, user_id, order_date, status, total) VALUES (8, 'PED-1064', 3, '2026-05-09', 'PENDING', 27.50);
+INSERT INTO orders (id, external_id, user_id, order_date, status, total) VALUES (9, 'PED-1065', 1, '2026-05-12', 'COMPLETED', 65.20);
+INSERT INTO orders (id, external_id, user_id, order_date, status, total) VALUES (10, 'PED-1066', 2, '2026-05-14', 'CANCELLED', 0.00);
+
+INSERT INTO order_items (id, order_id, book_id, quantity, unit_price) VALUES (1, 1, 1, 1, 19.99);
+INSERT INTO order_items (id, order_id, book_id, quantity, unit_price) VALUES (2, 1, 3, 1, 18.95);
+INSERT INTO order_items (id, order_id, book_id, quantity, unit_price) VALUES (3, 2, 2, 1, 21.50);
+INSERT INTO order_items (id, order_id, book_id, quantity, unit_price) VALUES (4, 3, 1, 1, 18.95);
+INSERT INTO order_items (id, order_id, book_id, quantity, unit_price) VALUES (5, 3, 7, 1, 16.75);
+INSERT INTO order_items (id, order_id, book_id, quantity, unit_price) VALUES (6, 4, 6, 1, 22.10);
+INSERT INTO order_items (id, order_id, book_id, quantity, unit_price) VALUES (7, 5, 8, 1, 20.00);
+INSERT INTO order_items (id, order_id, book_id, quantity, unit_price) VALUES (8, 6, 10, 2, 29.90);
+INSERT INTO order_items (id, order_id, book_id, quantity, unit_price) VALUES (9, 6, 12, 1, 29.90);
+INSERT INTO order_items (id, order_id, book_id, quantity, unit_price) VALUES (10, 7, 4, 1, 22.10);
+INSERT INTO order_items (id, order_id, book_id, quantity, unit_price) VALUES (11, 7, 5, 1, 23.20);
+INSERT INTO order_items (id, order_id, book_id, quantity, unit_price) VALUES (12, 8, 9, 1, 27.50);
+INSERT INTO order_items (id, order_id, book_id, quantity, unit_price) VALUES (13, 9, 11, 2, 32.60);
+INSERT INTO order_items (id, order_id, book_id, quantity, unit_price) VALUES (14, 9, 13, 1, 0.00);
+INSERT INTO order_items (id, order_id, book_id, quantity, unit_price) VALUES (15, 10, 14, 1, 0.00);

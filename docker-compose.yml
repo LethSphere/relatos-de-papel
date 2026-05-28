@@ -1,0 +1,93 @@
+services:
+  postgres-catalogue:
+    image: postgres:16
+    container_name: relatos-postgres-catalogue
+    environment:
+      POSTGRES_DB: relatos_catalogue_db
+      POSTGRES_USER: ${CATALOGUE_DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${CATALOGUE_DB_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - catalogue-db-data:/var/lib/postgresql/data
+      - ./backend-relatos/sql/catalogue-ddl.sql:/docker-entrypoint-initdb.d/01-catalogue-ddl.sql:ro
+      - ./backend-relatos/sql/catalogue-dml.sql:/docker-entrypoint-initdb.d/02-catalogue-dml.sql:ro
+
+  postgres-orders:
+    image: postgres:16
+    container_name: relatos-postgres-orders
+    environment:
+      POSTGRES_DB: relatos_orders_db
+      POSTGRES_USER: ${ORDERS_DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${ORDERS_DB_PASSWORD:-postgres}
+    ports:
+      - "5433:5432"
+    volumes:
+      - orders-db-data:/var/lib/postgresql/data
+      - ./backend-relatos/sql/orders-ddl.sql:/docker-entrypoint-initdb.d/01-orders-ddl.sql:ro
+      - ./backend-relatos/sql/orders-dml.sql:/docker-entrypoint-initdb.d/02-orders-dml.sql:ro
+
+  eureka-server:
+    build:
+      context: ./backend-relatos
+      dockerfile: eureka-server/Dockerfile
+    container_name: relatos-eureka-server
+    ports:
+      - "8761:8761"
+
+  catalogue-service:
+    build:
+      context: ./backend-relatos
+      dockerfile: catalogue-service/Dockerfile
+    container_name: relatos-catalogue-service
+    depends_on:
+      - postgres-catalogue
+      - eureka-server
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8081
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      DB_URL: jdbc:postgresql://postgres-catalogue:5432/relatos_catalogue_db
+      DB_USER: ${CATALOGUE_DB_USER:-postgres}
+      DB_PASSWORD: ${CATALOGUE_DB_PASSWORD:-postgres}
+    ports:
+      - "8081:8081"
+
+  orders-service:
+    build:
+      context: ./backend-relatos
+      dockerfile: orders-service/Dockerfile
+    container_name: relatos-orders-service
+    depends_on:
+      - postgres-orders
+      - eureka-server
+      - catalogue-service
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8082
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      DB_URL: jdbc:postgresql://postgres-orders:5432/relatos_orders_db
+      DB_USER: ${ORDERS_DB_USER:-postgres}
+      DB_PASSWORD: ${ORDERS_DB_PASSWORD:-postgres}
+    ports:
+      - "8082:8082"
+
+  api-gateway:
+    build:
+      context: ./backend-relatos
+      dockerfile: gateway/Dockerfile
+    container_name: relatos-api-gateway
+    depends_on:
+      - eureka-server
+      - catalogue-service
+      - orders-service
+    environment:
+      SERVER_PORT: 8080
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+    ports:
+      - "8080:8080"
+
+volumes:
+  catalogue-db-data:
+  orders-db-data:
