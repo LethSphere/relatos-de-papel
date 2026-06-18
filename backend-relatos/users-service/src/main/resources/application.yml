@@ -1,0 +1,44 @@
+server:
+  port: ${SERVER_PORT:8083}
+
+spring:
+  application:
+    name: users-service
+  profiles:
+    default: local
+  jackson:
+    default-property-inclusion: non_null
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DB:0}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: false
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:change-me-super-secret-key-change-me-super-secret-key}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:30}
+    opaque-expiration-minutes: ${OPAQUE_TOKEN_EXPIRATION_MINUTES:30}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.relatos.users: INFO

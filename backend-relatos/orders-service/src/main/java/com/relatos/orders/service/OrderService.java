@@ -6,6 +6,7 @@ import com.relatos.orders.dto.OrderRequest;
 import com.relatos.orders.dto.OrderResponse;
 import com.relatos.orders.entity.BookOrder;
 import com.relatos.orders.entity.OrderItem;
+import com.relatos.orders.event.OrderCreatedEvent;
 import com.relatos.orders.exception.BadRequestException;
 import com.relatos.orders.exception.CatalogueCommunicationException;
 import com.relatos.orders.exception.HiddenBookException;
@@ -13,8 +14,10 @@ import com.relatos.orders.exception.InsufficientStockException;
 import com.relatos.orders.exception.ResourceNotFoundException;
 import com.relatos.orders.mapper.OrderMapper;
 import com.relatos.orders.repository.OrderRepository;
+import com.relatos.orders.security.AuthenticatedUser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,27 +36,45 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final RestTemplate restTemplate;
     private final OrderMapper orderMapper;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
-    public OrderService(OrderRepository orderRepository, RestTemplate restTemplate, OrderMapper orderMapper) {
+    public OrderService(
+            OrderRepository orderRepository,
+            RestTemplate restTemplate,
+            OrderMapper orderMapper,
+            ApplicationEventPublisher applicationEventPublisher
+    ) {
         this.orderRepository = orderRepository;
         this.restTemplate = restTemplate;
         this.orderMapper = orderMapper;
+        this.applicationEventPublisher = applicationEventPublisher;
     }
 
-    public OrderResponse findById(Long id) {
+    public OrderResponse findById(Long id, AuthenticatedUser user) {
         BookOrder order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("No se encontró la orden con id " + id));
+        ensureUserCanAccess(order.getUserId(), user);
         return orderMapper.toResponse(order);
     }
 
-    public List<OrderResponse> findRecentByUserId(Long userId) {
+    public List<OrderResponse> findRecentByUser(AuthenticatedUser user) {
+        return findRecentByUserId(user.getId(), user);
+    }
+
+    public List<OrderResponse> findRecentByUserId(Long userId, AuthenticatedUser currentUser) {
+        ensureUserCanAccess(userId, currentUser);
         return orderRepository.findTop5ByUserIdOrderByCreatedAtDesc(userId)
                 .stream()
                 .map(orderMapper::toResponse)
                 .toList();
     }
 
-    public List<OrderResponse> findByUserId(Long userId) {
+    public List<OrderResponse> findByUser(AuthenticatedUser user) {
+        return findByUserId(user.getId(), user);
+    }
+
+    public List<OrderResponse> findByUserId(Long userId, AuthenticatedUser currentUser) {
+        ensureUserCanAccess(userId, currentUser);
         return orderRepository.findByUserIdOrderByCreatedAtDesc(userId)
                 .stream()
                 .map(orderMapper::toResponse)
@@ -61,16 +82,16 @@ public class OrderService {
     }
 
     @Transactional
-    public OrderResponse placeOrder(OrderRequest request) {
-        LOGGER.info("Creating order for userId={} with {} item(s)", request.getUserId(), request.getItems().size());
+    public OrderResponse placeOrder(OrderRequest request, AuthenticatedUser user) {
+        LOGGER.info("Creating order for userId={} with {} item(s)", user.getId(), request.getItems().size());
 
         if (request.getItems().isEmpty()) {
             throw new BadRequestException("La orden debe incluir al menos un libro");
         }
 
         BookOrder order = new BookOrder();
-        order.setUserId(request.getUserId());
-        order.setUserEmail(request.getUserEmail().trim());
+        order.setUserId(user.getId());
+        order.setUserEmail(user.getEmail().trim());
         order.setStatus("CREATED");
 
         BigDecimal totalAmount = BigDecimal.ZERO;
@@ -90,6 +111,7 @@ public class OrderService {
 
         order.setTotalAmount(totalAmount);
         BookOrder savedOrder = orderRepository.save(order);
+        applicationEventPublisher.publishEvent(OrderCreatedEvent.from(savedOrder));
         LOGGER.info("Order {} created successfully for userId={}", savedOrder.getId(), savedOrder.getUserId());
         return orderMapper.toResponse(savedOrder);
     }
@@ -127,5 +149,17 @@ public class OrderService {
         if (!availability.isPriceValid()) {
             throw new BadRequestException("El libro " + itemRequest.getBookId() + " no tiene un precio válido");
         }
+    }
+
+    private void ensureUserCanAccess(Long requestedUserId, AuthenticatedUser currentUser) {
+        if (requestedUserId.equals(currentUser.getId())) {
+            return;
+        }
+
+        if ("ROLE_ADMIN".equals(currentUser.getRole())) {
+            return;
+        }
+
+        throw new BadRequestException("No tiene permisos para consultar órdenes de otro usuario");
     }
 }

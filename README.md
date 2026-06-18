@@ -1,221 +1,263 @@
 # Relatos de Papel
 
-Arquitectura full stack para la actividad de microservicios con:
-
-- `relatos-de-papel`: frontend en React + Vite + React Router.
-- `backend-relatos/eureka-server`: registro y descubrimiento.
-- `backend-relatos/gateway`: único punto de entrada del backend.
-- `backend-relatos/catalogue-service`: catálogo de libros.
-- `backend-relatos/orders-service`: creación e historial de órdenes.
+Actividad 3 del proyecto con foco en asincronía, autenticación y despliegue local.
 
 ## Arquitectura
 
-- El frontend consume exclusivamente `http://localhost:8080`.
-- El Gateway expone:
-  - `GET /api/catalogue/books`
-  - `GET /api/catalogue/books/search`
-  - `GET /api/catalogue/books/{id}`
-  - `GET /api/catalogue/books/{id}/availability`
-  - `POST /api/orders`
-  - `GET /api/orders/{orderId}`
-  - `GET /api/orders/users/{userId}`
-  - `GET /api/orders/users/{userId}/recent`
-- `orders-service` valida libros llamando a `catalogue-service` mediante Eureka, sin URLs fijas.
-- No se implementa autenticación real. El login del frontend sigue siendo simulado por alcance académico.
+- `relatos-de-papel`: frontend React + Vite.
+- `backend-relatos/eureka-server`: registro y descubrimiento.
+- `backend-relatos/gateway`: único punto de entrada HTTP/WebSocket.
+- `backend-relatos/users-service`: autenticación phantom token, JWT interno y perfil.
+- `backend-relatos/catalogue-service`: catálogo público y escrituras protegidas.
+- `backend-relatos/orders-service`: pedidos protegidos y publicación asíncrona de eventos.
+- `backend-relatos/comms-service`: consumo de eventos, correo SMTP y chat WebSocket con Gemini.
+- `Redis`: almacenamiento efímero `opaqueToken -> JWT`.
+- `RabbitMQ`: bus de eventos para `ORDER_CREATED`.
+- `PostgreSQL`: bases separadas para `catalogue`, `orders` y `users`.
+
+## Flujo de autenticación
+
+1. El frontend llama `POST /api/auth/token` por Gateway con email y contraseña.
+2. `users-service` valida credenciales, genera un JWT interno y un token opaco externo.
+3. `users-service` guarda `opaqueToken -> JWT` en Redis y devuelve al frontend solo el token opaco.
+4. El frontend guarda el token opaco y lo envía como `Authorization: Bearer <opaqueToken>`.
+5. El Gateway valida el token opaco contra `users-service` usando descubrimiento por Eureka.
+6. Si es válido, el Gateway agrega el header `accessToken` con el JWT interno y reenvía la petición al microservicio protegido.
+
+## Flujo de pedidos y asincronía
+
+1. El frontend llama `POST /api/orders` por Gateway.
+2. `orders-service` toma el usuario desde el JWT interno, valida disponibilidad contra `catalogue-service` usando nombre de servicio.
+3. Se persiste el pedido en PostgreSQL.
+4. Tras el commit, `orders-service` publica `ORDER_CREATED` en RabbitMQ.
+5. `comms-service` consume el evento y envía el correo de confirmación por SMTP/Gmail.
+
+## Flujo de soporte WebSocket
+
+1. El frontend abre `ws://localhost:8080/ws/support` o `wss://...` según entorno.
+2. El Gateway enruta el socket a `comms-service`.
+3. `comms-service` recibe el mensaje, consulta contexto básico de catálogo y llama Gemini si hay API key.
+4. La respuesta vuelve al frontend por el mismo WebSocket.
+
+## Estado frente a los objetivos
+
+- Integración frontend-backend vía Gateway: `implementado`.
+- Registro en Eureka: `implementado` para `gateway`, `catalogue-service`, `orders-service`, `users-service`, `comms-service`.
+- Comunicación interna por nombre de servicio: `implementado`.
+- Phantom token pattern: `implementado`.
+- Validación de token opaco en Gateway: `implementado`.
+- Header `accessToken` a microservicios protegidos: `implementado`.
+- Separación público/protegido: `implementado`.
+- Eventos asíncronos de pedidos: `implementado con RabbitMQ`.
+- WebSocket para atención al cliente: `implementado`.
+- SMTP/Gmail y Gemini: `implementado por configuración`.
+- Dockerización backend: `implementado`.
+- SQL DDL/DML: `implementado en /sql`.
+- Documentación mínima: `implementada`.
+- Elasticsearch: `pendiente intencionalmente`. Se deja fuera en esta entrega para priorizar requisitos obligatorios. El catálogo sigue con búsqueda JPA/SQL y el README deja esta nota explícita.
 
 ## Requisitos previos
 
 - Java 17
 - Maven 3.9+
-- Node.js 20+ y npm 10+
-- PostgreSQL 16+ si ejecutas sin Docker
-- Docker y Docker Compose si prefieres entorno conteinerizado
-
-## Puertos
-
-- Eureka Server: `8761`
-- API Gateway: `8080`
-- Catalogue Service: `8081`
-- Orders Service: `8082`
-- Frontend Vite: `5173`
-- PostgreSQL catalogue local: `5432`
-- PostgreSQL local: `5432`
+- Node.js 20+
+- npm 10+
+- Docker y Docker Compose para despliegue local completo
 
 ## Variables de entorno
 
-Backend:
+Usa [.env.example](/home/kdchaparrot/Unir/.env.example) como base.
 
-- `EUREKA_SERVER_URL`
+Variables principales:
+
 - `FRONTEND_ORIGIN`
-- `DB_URL`
-- `DB_USER`
-- `DB_PASSWORD`
+- `JWT_SECRET`
+- `JWT_EXPIRATION_MINUTES`
+- `OPAQUE_TOKEN_EXPIRATION_MINUTES`
+- `CATALOGUE_DB_*`
+- `ORDERS_DB_*`
+- `USERS_DB_*`
+- `REDIS_*`
+- `RABBITMQ_*`
+- `ORDERS_EVENTS_*`
+- `SMTP_*`
+- `SUPPORT_EMAIL_FROM`
+- `GEMINI_API_KEY`
+- `GEMINI_MODEL`
 
 Frontend:
 
 - `VITE_API_BASE_URL`
 
-Hay ejemplos en [.env.example](/home/kdchaparrot/Unir/.env.example) y [relatos-de-papel/.env.example](/home/kdchaparrot/Unir/relatos-de-papel/.env.example).
+## SQL
 
-## Bases de datos
+Scripts usados para inicialización local y Docker:
 
-Se usan dos bases separadas:
+- [sql/init-catalogue.sql](/home/kdchaparrot/Unir/sql/init-catalogue.sql)
+- [sql/init-orders.sql](/home/kdchaparrot/Unir/sql/init-orders.sql)
+- [sql/init-users.sql](/home/kdchaparrot/Unir/sql/init-users.sql)
 
-- `relatos_catalogue_db`
-- `relatos_orders_db`
+Credenciales de prueba:
 
-Scripts disponibles en [backend-relatos/sql](/home/kdchaparrot/Unir/backend-relatos/sql):
+- Cliente: `lucia@relatosdepapel.com` / `123456`
+- Admin: `admin@relatosdepapel.com` / `123456`
 
-- `catalogue-ddl.sql`
-- `catalogue-dml.sql`
-- `orders-ddl.sql`
-- `orders-dml.sql`
+## Ejecutar con Docker
 
-Creación local sugerida:
+1. Crear archivo de entorno:
+
+```bash
+cp .env.example .env
+```
+
+2. Completar al menos `JWT_SECRET`. Si quieres correo real y Gemini, completa también `SMTP_*` y `GEMINI_API_KEY`.
+
+3. Levantar servicios:
+
+```bash
+docker compose up --build
+```
+
+Servicios expuestos:
+
+- Eureka: `http://localhost:8761`
+- Gateway: `http://localhost:8080`
+- RabbitMQ UI: `http://localhost:15672`
+- Users service: `http://localhost:8083`
+- Catalogue service: `http://localhost:8081`
+- Orders service: `http://localhost:8082`
+- Comms service: `http://localhost:8084`
+
+## Ejecutar backend sin Docker
+
+1. Crear bases:
 
 ```sql
 CREATE DATABASE relatos_catalogue_db;
 CREATE DATABASE relatos_orders_db;
+CREATE DATABASE relatos_users_db;
 ```
 
-Ejecución de scripts con `psql`:
+2. Cargar scripts:
 
 ```bash
-psql -U postgres -d relatos_catalogue_db -f backend-relatos/sql/catalogue-ddl.sql
-psql -U postgres -d relatos_catalogue_db -f backend-relatos/sql/catalogue-dml.sql
-psql -U postgres -d relatos_orders_db -f backend-relatos/sql/orders-ddl.sql
-psql -U postgres -d relatos_orders_db -f backend-relatos/sql/orders-dml.sql
+psql -U postgres -d relatos_catalogue_db -f sql/init-catalogue.sql
+psql -U postgres -d relatos_orders_db -f sql/init-orders.sql
+psql -U postgres -d relatos_users_db -f sql/init-users.sql
 ```
 
-## Ejecución local sin Docker
+3. Levantar Redis y RabbitMQ localmente.
 
-1. Levanta Eureka:
+4. Levantar Eureka:
 
 ```bash
 cd backend-relatos
 mvn -pl eureka-server spring-boot:run
 ```
 
-2. Levanta Catalogue:
+5. Levantar servicios:
 
 ```bash
 cd backend-relatos
-DB_URL=jdbc:postgresql://localhost:5432/relatos_catalogue_db \
-DB_USER=postgres \
-DB_PASSWORD=postgres \
-mvn -pl catalogue-service spring-boot:run
+DB_URL=jdbc:postgresql://localhost:5434/relatos_users_db DB_USER=postgres DB_PASSWORD=postgres REDIS_HOST=localhost JWT_SECRET='change-me-super-secret-key-change-me-super-secret-key' mvn -pl users-service spring-boot:run
+
+DB_URL=jdbc:postgresql://localhost:5432/relatos_catalogue_db DB_USER=postgres DB_PASSWORD=postgres JWT_SECRET='change-me-super-secret-key-change-me-super-secret-key' mvn -pl catalogue-service spring-boot:run
+
+DB_URL=jdbc:postgresql://localhost:5433/relatos_orders_db DB_USER=postgres DB_PASSWORD=postgres JWT_SECRET='change-me-super-secret-key-change-me-super-secret-key' RABBITMQ_HOST=localhost mvn -pl orders-service spring-boot:run
+
+RABBITMQ_HOST=localhost FRONTEND_ORIGIN=http://localhost:5173 SMTP_HOST=smtp.gmail.com GEMINI_API_KEY='' mvn -pl comms-service spring-boot:run
+
+FRONTEND_ORIGIN=http://localhost:5173 mvn -pl gateway spring-boot:run
 ```
 
-3. Levanta Orders:
+## Ejecutar frontend
 
-```bash
-cd backend-relatos
-DB_URL=jdbc:postgresql://localhost:5432/relatos_orders_db \
-DB_USER=postgres \
-DB_PASSWORD=postgres \
-mvn -pl orders-service spring-boot:run
-```
-
-4. Levanta Gateway:
-
-```bash
-cd backend-relatos
-FRONTEND_ORIGIN=http://localhost:5173 \
-mvn -pl gateway spring-boot:run
-```
-
-5. Levanta frontend:
+1. Usar Node 20.
+2. Crear `.env` desde [relatos-de-papel/.env.example](/home/kdchaparrot/Unir/relatos-de-papel/.env.example).
+3. Ejecutar:
 
 ```bash
 cd relatos-de-papel
 npm install
-cp .env.example .env
 npm run dev
 ```
 
-## Ejecución con Docker Compose
+Si tu shell aún apunta a Node 12, usa `nvm use 20` antes de `npm run dev`.
 
-```bash
-cp .env.example .env
-docker compose up --build
+## Endpoints principales
+
+Públicos:
+
+- `POST /api/auth/token`
+- `POST /api/auth/validate`
+- `POST /api/auth/refresh`
+- `GET /api/catalogue/books`
+- `GET /api/catalogue/books/search`
+- `GET /api/catalogue/books/{id}`
+- `GET /api/catalogue/books/{id}/availability`
+- `GET /actuator/health`
+
+Protegidos:
+
+- `GET /api/users/profile`
+- `POST /api/orders`
+- `GET /api/orders/me`
+- `GET /api/orders/me/recent`
+- `GET /api/orders/{orderId}`
+- `POST|PUT|PATCH|DELETE /api/catalogue/books...`
+
+Comms:
+
+- `GET /api/comms/health`
+- `WS /ws/support`
+
+## Pruebas manuales sugeridas
+
+1. Verificar Eureka con `users-service`, `catalogue-service`, `orders-service`, `comms-service` y `api-gateway`.
+2. Hacer login con `POST /api/auth/token`.
+3. Consultar `GET /api/users/profile` usando `Authorization: Bearer <opaqueToken>`.
+4. Consultar catálogo por Gateway.
+5. Crear pedido real con:
+
+```json
+{
+  "items": [
+    { "bookId": 1, "quantity": 1 },
+    { "bookId": 2, "quantity": 2 }
+  ]
+}
 ```
 
-Esto levanta:
+6. Consultar `GET /api/orders/me/recent`.
+7. Verificar en RabbitMQ que se consume `ORDER_CREATED`.
+8. Verificar correo SMTP si configuraste `SMTP_*`.
+9. Probar el chat en `/soporte`.
 
-- PostgreSQL de catálogo con datos de ejemplo.
-- PostgreSQL de órdenes con historial de ejemplo.
-- Eureka.
-- Catalogue Service.
-- Orders Service.
-- API Gateway.
+## Evidencias recomendadas para la video-memoria
 
-## Verificación rápida
+- Eureka mostrando los cinco servicios registrados.
+- Login real y consulta a `/api/users/profile`.
+- Creación de pedido desde el frontend.
+- Consumo del evento en logs de `orders-service` y `comms-service`.
+- Correo enviado o log de envío.
+- Chat WebSocket respondiendo desde Gemini o fallback controlado.
+- `docker compose up --build` funcionando.
 
-- Eureka: `http://localhost:8761`
-- Gateway health: `http://localhost:8080/actuator/health`
-- Gateway routes: `http://localhost:8080/actuator/gateway/routes`
-- Catálogo vía Gateway: `http://localhost:8080/api/catalogue/books`
-- Órdenes recientes vía Gateway: `http://localhost:8080/api/orders/users/1/recent`
-
-## Build y pruebas mínimas
+## Validación realizada
 
 Backend:
 
 ```bash
 cd backend-relatos
-mvn clean test
-mvn clean package
+mvn test
+mvn -DskipTests package
 ```
 
 Frontend:
 
 ```bash
 cd relatos-de-papel
-npm install
+export PATH=$HOME/.nvm/versions/node/v20.20.2/bin:$PATH
 npm run build
+npm run lint
 ```
-
-## Pruebas manuales sugeridas
-
-1. Confirmar que Eureka muestra `api-gateway`, `catalogue-service` y `orders-service`.
-2. Consultar `GET /api/catalogue/books` por Gateway.
-3. Buscar por título con `GET /api/catalogue/books/search?title=Vol. 1`.
-4. Consultar detalle `GET /api/catalogue/books/1`.
-5. Probar disponibilidad `GET /api/catalogue/books/1/availability?quantity=2`.
-6. Crear orden:
-
-```json
-{
-  "userId": 1,
-  "userEmail": "lucia@relatosdepapel.com",
-  "items": [
-    { "bookId": 1, "quantity": 2 },
-    { "bookId": 2, "quantity": 1 }
-  ]
-}
-```
-
-7. Consultar `GET /api/orders/users/1/recent`.
-8. Completar compra desde el frontend en `/checkout`.
-9. Verificar pedidos en `/perfil`.
-
-## Postman y casos negativos
-
-La guía de requests está en [docs/postman-tests.md](/home/kdchaparrot/Unir/docs/postman-tests.md).
-
-Incluye:
-
-- Health checks.
-- CRUD de catálogo.
-- Búsqueda.
-- Disponibilidad.
-- Crear orden.
-- Historial.
-- Casos negativos de libro inexistente, stock insuficiente y libro oculto.
-
-## Fuera de alcance
-
-- Autenticación/autorización real.
-- Descuento de inventario transaccional posterior a crear la orden.
-- Nuevos microservicios adicionales.
-- Elasticsearch.

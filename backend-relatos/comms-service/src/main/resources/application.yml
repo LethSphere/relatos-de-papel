@@ -1,0 +1,60 @@
+server:
+  port: ${SERVER_PORT:8084}
+
+spring:
+  application:
+    name: comms-service
+  profiles:
+    default: local
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+  mail:
+    host: ${SMTP_HOST:smtp.gmail.com}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SMTP_AUTH:true}
+          starttls:
+            enable: ${SMTP_STARTTLS_ENABLE:true}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: false
+
+orders:
+  events:
+    exchange: ${ORDERS_EVENTS_EXCHANGE:orders.exchange}
+    queue: ${ORDERS_EVENTS_QUEUE:orders.created.queue}
+    routing-key: ${ORDERS_EVENTS_ROUTING_KEY:orders.created}
+
+app:
+  frontend-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
+  gemini:
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-1.5-flash}
+  support:
+    email-from: ${SUPPORT_EMAIL_FROM:${SMTP_USERNAME:no-reply@relatosdepapel.local}}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.relatos.comms: INFO

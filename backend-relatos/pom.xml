@@ -37,5 +37,7 @@
         <module>gateway</module>
         <module>catalogue-service</module>
         <module>orders-service</module>
+        <module>users-service</module>
+        <module>comms-service</module>
     </modules>
 </project>

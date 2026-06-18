@@ -10,8 +10,7 @@ services:
       - "5432:5432"
     volumes:
       - catalogue-db-data:/var/lib/postgresql/data
-      - ./backend-relatos/sql/catalogue-ddl.sql:/docker-entrypoint-initdb.d/01-catalogue-ddl.sql:ro
-      - ./backend-relatos/sql/catalogue-dml.sql:/docker-entrypoint-initdb.d/02-catalogue-dml.sql:ro
+      - ./sql/init-catalogue.sql:/docker-entrypoint-initdb.d/init-catalogue.sql:ro
 
   postgres-orders:
     image: postgres:16
@@ -24,8 +23,36 @@ services:
       - "5433:5432"
     volumes:
       - orders-db-data:/var/lib/postgresql/data
-      - ./backend-relatos/sql/orders-ddl.sql:/docker-entrypoint-initdb.d/01-orders-ddl.sql:ro
-      - ./backend-relatos/sql/orders-dml.sql:/docker-entrypoint-initdb.d/02-orders-dml.sql:ro
+      - ./sql/init-orders.sql:/docker-entrypoint-initdb.d/init-orders.sql:ro
+
+  postgres-users:
+    image: postgres:16
+    container_name: relatos-postgres-users
+    environment:
+      POSTGRES_DB: relatos_users_db
+      POSTGRES_USER: ${USERS_DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${USERS_DB_PASSWORD:-postgres}
+    ports:
+      - "5434:5432"
+    volumes:
+      - users-db-data:/var/lib/postgresql/data
+      - ./sql/init-users.sql:/docker-entrypoint-initdb.d/init-users.sql:ro
+
+  redis:
+    image: redis:7-alpine
+    container_name: relatos-redis
+    ports:
+      - "6379:6379"
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: relatos-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
 
   eureka-server:
     build:
@@ -34,6 +61,31 @@ services:
     container_name: relatos-eureka-server
     ports:
       - "8761:8761"
+
+  users-service:
+    build:
+      context: ./backend-relatos
+      dockerfile: users-service/Dockerfile
+    container_name: relatos-users-service
+    depends_on:
+      - postgres-users
+      - redis
+      - eureka-server
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: 8083
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      DB_URL: jdbc:postgresql://postgres-users:5432/relatos_users_db
+      DB_USER: ${USERS_DB_USER:-postgres}
+      DB_PASSWORD: ${USERS_DB_PASSWORD:-postgres}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-30}
+      OPAQUE_TOKEN_EXPIRATION_MINUTES: ${OPAQUE_TOKEN_EXPIRATION_MINUTES:-30}
+    ports:
+      - "8083:8083"
 
   catalogue-service:
     build:
@@ -50,6 +102,7 @@ services:
       DB_URL: jdbc:postgresql://postgres-catalogue:5432/relatos_catalogue_db
       DB_USER: ${CATALOGUE_DB_USER:-postgres}
       DB_PASSWORD: ${CATALOGUE_DB_PASSWORD:-postgres}
+      JWT_SECRET: ${JWT_SECRET}
     ports:
       - "8081:8081"
 
@@ -60,6 +113,7 @@ services:
     container_name: relatos-orders-service
     depends_on:
       - postgres-orders
+      - rabbitmq
       - eureka-server
       - catalogue-service
     environment:
@@ -69,8 +123,48 @@ services:
       DB_URL: jdbc:postgresql://postgres-orders:5432/relatos_orders_db
       DB_USER: ${ORDERS_DB_USER:-postgres}
       DB_PASSWORD: ${ORDERS_DB_PASSWORD:-postgres}
+      JWT_SECRET: ${JWT_SECRET}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      ORDERS_EVENTS_EXCHANGE: ${ORDERS_EVENTS_EXCHANGE:-orders.exchange}
+      ORDERS_EVENTS_QUEUE: ${ORDERS_EVENTS_QUEUE:-orders.created.queue}
+      ORDERS_EVENTS_ROUTING_KEY: ${ORDERS_EVENTS_ROUTING_KEY:-orders.created}
     ports:
       - "8082:8082"
+
+  comms-service:
+    build:
+      context: ./backend-relatos
+      dockerfile: comms-service/Dockerfile
+    container_name: relatos-comms-service
+    depends_on:
+      - rabbitmq
+      - eureka-server
+      - catalogue-service
+    environment:
+      SERVER_PORT: 8084
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      ORDERS_EVENTS_EXCHANGE: ${ORDERS_EVENTS_EXCHANGE:-orders.exchange}
+      ORDERS_EVENTS_QUEUE: ${ORDERS_EVENTS_QUEUE:-orders.created.queue}
+      ORDERS_EVENTS_ROUTING_KEY: ${ORDERS_EVENTS_ROUTING_KEY:-orders.created}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS_ENABLE: ${SMTP_STARTTLS_ENABLE:-true}
+      SUPPORT_EMAIL_FROM: ${SUPPORT_EMAIL_FROM:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-1.5-flash}
+    ports:
+      - "8084:8084"
 
   api-gateway:
     build:
@@ -81,6 +175,8 @@ services:
       - eureka-server
       - catalogue-service
       - orders-service
+      - users-service
+      - comms-service
     environment:
       SERVER_PORT: 8080
       EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
@@ -91,3 +187,4 @@ services:
 volumes:
   catalogue-db-data:
   orders-db-data:
+  users-db-data:

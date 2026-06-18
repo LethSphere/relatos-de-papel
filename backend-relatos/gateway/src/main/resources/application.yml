@@ -6,6 +6,8 @@ spring:
     name: api-gateway
   profiles:
     default: local
+  codec:
+    max-in-memory-size: 2MB
   cloud:
     gateway:
       routes:
@@ -18,10 +20,31 @@ spring:
         - id: orders-service
           uri: lb://orders-service
           predicates:
-            - Path=/api/orders,/api/orders/**
+            - Path=/api/orders/**
           filters:
             - StripPrefix=1
-            - PrefixPath=/orders
+        - id: users-auth-service
+          uri: lb://users-service
+          predicates:
+            - Path=/api/auth/**
+          filters:
+            - StripPrefix=1
+        - id: users-service
+          uri: lb://users-service
+          predicates:
+            - Path=/api/users/**
+          filters:
+            - StripPrefix=1
+        - id: comms-service
+          uri: lb://comms-service
+          predicates:
+            - Path=/api/comms/**
+          filters:
+            - StripPrefix=1
+        - id: comms-websocket
+          uri: lb:ws://comms-service
+          predicates:
+            - Path=/ws/support
       globalcors:
         cors-configurations:
           '[/**]':
@@ -43,7 +66,7 @@ eureka:
     service-url:
       defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
   instance:
-    prefer-ip-address: true
+    prefer-ip-address: false
 
 management:
   endpoints:
