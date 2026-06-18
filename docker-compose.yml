@@ -81,7 +81,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:-change-me-super-secret-key-change-me-super-secret-key}
       JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-30}
       OPAQUE_TOKEN_EXPIRATION_MINUTES: ${OPAQUE_TOKEN_EXPIRATION_MINUTES:-30}
     ports:
@@ -102,7 +102,7 @@ services:
       DB_URL: jdbc:postgresql://postgres-catalogue:5432/relatos_catalogue_db
       DB_USER: ${CATALOGUE_DB_USER:-postgres}
       DB_PASSWORD: ${CATALOGUE_DB_PASSWORD:-postgres}
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:-change-me-super-secret-key-change-me-super-secret-key}
     ports:
       - "8081:8081"
 
@@ -123,7 +123,7 @@ services:
       DB_URL: jdbc:postgresql://postgres-orders:5432/relatos_orders_db
       DB_USER: ${ORDERS_DB_USER:-postgres}
       DB_PASSWORD: ${ORDERS_DB_PASSWORD:-postgres}
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:-change-me-super-secret-key-change-me-super-secret-key}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: 5672
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-guest}

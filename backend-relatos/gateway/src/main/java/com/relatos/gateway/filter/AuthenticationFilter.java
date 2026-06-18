@@ -81,6 +81,10 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
             return true;
         }
 
+        if (method == HttpMethod.GET && path.equals("/api/comms/health")) {
+            return true;
+        }
+
         return method == HttpMethod.GET && path.startsWith("/api/catalogue/");
     }
 
