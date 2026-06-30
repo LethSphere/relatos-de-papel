@@ -1,0 +1,23 @@
+{
+  "name": "relatos-de-papel-automation",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Arnes de automatizacion para la Actividad 3",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test:api": "dotenv -e .env.test -- playwright test -c playwright.api.config.js",
+    "test:bdd": "bash tests/bdd/run-bdd.sh",
+    "test:load": "bash -lc 'K6_BIN=\"$(find .tools/k6 -type f -name k6 2>/dev/null | head -n 1)\"; if [ -n \"$K6_BIN\" ]; then npx dotenv -e .env.test -- \"$K6_BIN\" run tests/load/buscar-productos.k6.js; else npx dotenv -e .env.test -- k6 run tests/load/buscar-productos.k6.js; fi'",
+    "test:security:web": "bash tests/security/zap-baseline.sh",
+    "test:security:api": "bash tests/security/zap-api-scan.sh",
+    "test:install:browsers": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@cucumber/cucumber": "^11.3.0",
+    "@playwright/test": "^1.55.0",
+    "dotenv-cli": "^8.0.0",
+    "multiple-cucumber-html-reporter": "^3.9.3"
+  }
+}
